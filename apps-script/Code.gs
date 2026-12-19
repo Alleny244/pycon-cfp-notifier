@@ -9,7 +9,7 @@
  *                                       read by the GitHub Action before it sends alerts
  *
  * Subscriber emails live only in your private Google Sheet; nothing is public.
- * Setup steps are in docs/SETUP.md ("Email signup form").
+ * Automatic setup: python scripts/setup_signup.py   (manual steps: docs/SETUP.md, "Email signup form").
  */
 
 const SHEET_NAME = 'Subscribers';
@@ -20,6 +20,13 @@ const MAX_CONFIRMATIONS_PER_DAY = 50; // keeps abuse from burning your Gmail quo
 /** Run once from the editor: creates the secrets and the sheet, and asks for permissions. */
 function setup() {
   const props = PropertiesService.getScriptProperties();
+  if (cfg_('LIST_KEY') && cfg_('SECRET') && !props.getProperty('LIST_KEY')) {
+    // Installed by scripts/setup_signup.py: settings come from Config.gs, just ask for permissions.
+    sheet_();
+    MailApp.getRemainingDailyQuota();
+    Logger.log('Permissions granted. You can close this tab; the setup command continues on its own.');
+    return;
+  }
   if (!props.getProperty('SECRET')) props.setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
   if (!props.getProperty('LIST_KEY')) props.setProperty('LIST_KEY', Utilities.getUuid().replace(/-/g, ''));
   sheet_();
@@ -66,10 +73,9 @@ function doPost(e) {
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  const props = PropertiesService.getScriptProperties();
 
   if (p.action === 'list') {
-    if (!p.key || p.key !== props.getProperty('LIST_KEY')) return json_({ ok: false, error: 'forbidden' });
+    if (!p.key || p.key !== cfg_('LIST_KEY')) return json_({ ok: false, error: 'forbidden' });
     const subscribers = rows_(sheet_())
       .filter(r => r.status === 'confirmed')
       .map(r => ({ email: r.email, unsubscribe_url: link_('unsubscribe', r.email) }));
@@ -101,6 +107,12 @@ function doGet(e) {
 
 /* ---------- helpers ---------- */
 
+/** A setting: from Config.gs (written by scripts/setup_signup.py) if present, else a script property. */
+function cfg_(name) {
+  const c = typeof CONFIG === 'object' && CONFIG ? CONFIG : {};
+  return c[name] || PropertiesService.getScriptProperties().getProperty(name) || '';
+}
+
 function sheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(SHEET_NAME);
@@ -129,13 +141,13 @@ function confirmationsToday_(sh, now) {
 }
 
 function token_(email) {
-  const secret = PropertiesService.getScriptProperties().getProperty('SECRET');
+  const secret = cfg_('SECRET');
   const sig = Utilities.computeHmacSha256Signature(email, secret);
   return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '');
 }
 
 function webAppUrl_() {
-  return PropertiesService.getScriptProperties().getProperty('WEBAPP_URL') || ScriptApp.getService().getUrl();
+  return cfg_('WEBAPP_URL') || ScriptApp.getService().getUrl();
 }
 
 function link_(action, email) {
@@ -145,9 +157,8 @@ function link_(action, email) {
 const FONT_ = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 function sendConfirmation_(email) {
-  const props = PropertiesService.getScriptProperties();
-  const name = props.getProperty('SITE_NAME') || 'PyCon CFP Alerts';
-  const site = props.getProperty('SITE_URL') || '';
+  const name = cfg_('SITE_NAME') || 'PyCon CFP Alerts';
+  const site = cfg_('SITE_URL');
   const url = link_('confirm', email);
   MailApp.sendEmail({
     to: email,
@@ -179,7 +190,7 @@ function json_(obj) {
 
 /** The pages people land on after clicking confirm/unsubscribe: styled like the website. */
 function page_(title, message, tone) {
-  const site = PropertiesService.getScriptProperties().getProperty('SITE_URL');
+  const site = cfg_('SITE_URL');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const icons = {
     ok: ['#e8f7f0', '#047857', '<path d="m6.5 10.5 2.5 2.5 5-5.5"/>'],

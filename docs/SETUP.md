@@ -81,7 +81,18 @@ GitHub Action ──GET ?action=list&key=…──▶ confirmed emails + unsubsc
              └──▶ one email per subscriber (Gmail SMTP)
 ```
 
-Setup (one time, ~5 minutes):
+**Automatic setup (recommended):** one command does everything below, including the
+GitHub settings. You only sign in to Google, click *Allow* once, and sign in to GitHub.
+Needs Node.js and the GitHub CLI (`gh`).
+
+```bash
+python scripts/setup_signup.py
+```
+
+Run it again whenever `apps-script/Code.gs` changes: it updates the same script and keeps
+the same URL. Its keys are kept in `.signup/` (git-ignored, keep it private).
+
+Manual setup (one time, ~5 minutes):
 1. Create a new Google Sheet (any name). Open **Extensions → Apps Script**.
 2. Replace the editor's contents with [`apps-script/Code.gs`](../apps-script/Code.gs) and save.
 3. Pick `setup` in the function menu and click **Run**. Approve the permissions
