@@ -9,7 +9,7 @@
  *                                       read by the GitHub Action before it sends alerts
  *
  * Subscriber emails live only in your private Google Sheet; nothing is public.
- * Setup steps are in the README ("Email signup form").
+ * Setup steps are in docs/SETUP.md ("Email signup form").
  */
 
 const SHEET_NAME = 'Subscribers';
