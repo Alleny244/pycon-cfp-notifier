@@ -111,7 +111,7 @@ def test_digest_text_and_site_render():
     checks = {cfp().key: verify.Check(verify.OPEN, "ok"), cfp("Held").key: verify.Check(verify.UNKNOWN, "unclear")}
     html = site.render_index([cfp(), cfp("Held")], checks, state, NOW, "my-topic", "https://ntfy.sh")
     assert "PyCon Test 2027" in html and "my-topic" in html
-    assert "not confirmed open" in html and "unclear" in html
+    assert "not confirmed open yet" in html and "unclear" in html
     ics = site.render_ics([cfp(name="A very long conference name " * 4)], NOW)
     assert all(len(line.encode()) <= 75 for line in ics.split("\r\n"))
     assert "<rss" in site.render_rss([cfp()], state, NOW, "https://site.example/")
@@ -178,4 +178,31 @@ def test_dashboard_lists_open_cfps_by_closing_date():
     checks = {c.key: verify.Check(verify.OPEN, "ok") for c in (later, sooner, middle)}
     html = site.render_index([later, sooner, middle], checks, {"cfps": {}}, NOW, "", "https://ntfy.sh")
     assert html.index("PyCon Sooner") < html.index("PyCon Middle") < html.index("PyCon Later")
-    assert "Closing date: soonest first" in html
+    assert "soonest deadline first" in html
+    # Cards are grouped by how soon they close.
+    assert html.index("Closing this week") < html.index("PyCon Sooner")
+    assert html.index("PyCon Sooner") < html.index("Closing this month") < html.index("PyCon Middle")
+    assert html.index("PyCon Middle") < html.index("Closing later") < html.index("PyCon Later")
+
+
+def test_friendly_dates_and_time_left():
+    from cfp_notifier.page import event_dates, time_left
+    assert event_dates("2027-04-14", "2027-04-16") == "14–16 Apr 2027"
+    assert event_dates("2027-04-30", "2027-05-02") == "30 Apr – 2 May 2027"
+    assert event_dates("2027-06-01", "") == "1 Jun 2027"
+    assert time_left(NOW + timedelta(days=3, hours=5), NOW) == "3 days left"
+    assert time_left(NOW + timedelta(hours=18), NOW) == "18 hours left"
+    assert time_left(NOW - timedelta(minutes=1), NOW) == "Closed"
+
+
+def test_new_badge_skips_the_first_batch():
+    first, later = cfp("PyCon First"), cfp("PyCon Later")
+    state = {"cfps": {
+        first.key: {"first_seen": (NOW - timedelta(days=3)).isoformat()},
+        later.key: {"first_seen": (NOW - timedelta(days=1)).isoformat()},
+    }}
+    checks = {c.key: verify.Check(verify.OPEN, "ok") for c in (first, later)}
+    html = site.render_index([first, later], checks, state, NOW)
+    first_card = html[html.index("PyCon First"):html.index("PyCon Later")]
+    assert "pill new" not in first_card
+    assert "pill new" in html[html.index("PyCon Later"):]
