@@ -11,7 +11,7 @@ import os
 import smtplib
 import ssl
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
 from . import subscribers
@@ -73,34 +73,59 @@ def text_body(events: list[Event], site_url: str, now: datetime) -> str:
     return "\n".join(lines).strip()
 
 
+# Email design: same palette as the website, table layout + inline styles for email clients.
+_FONT = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+_KIND_COLOR = {"new": "#4f46e5", "extended": "#4f46e5", "7d": "#c2410c", "1d": "#c2410c"}
+FOOTER_MARK = "<!--footer-->"
+
+
 def html_body(events: list[Event], site_url: str, now: datetime) -> str:
     e = html.escape
-    parts = ['<div style="font-family:system-ui,sans-serif;max-width:600px">']
+    rows = []
     for kind, cfps in _grouped(events):
-        parts.append(f"<h3>{e(HEADINGS[kind])}</h3><ul>")
+        rows.append(
+            f'<tr><td style="padding:28px 0 10px;font:600 12px/1 {_FONT};letter-spacing:.06em;'
+            f'text-transform:uppercase;color:{_KIND_COLOR[kind]}">{e(HEADINGS[kind])}</td></tr>')
         for c in cfps:
-            where = f" — {e(c.place)}" if c.place else ""
-            parts.append(
-                f'<li style="margin-bottom:8px"><a href="{e(c.link)}"><b>{e(c.name)} {c.year}</b></a>{where}<br>'
-                f"Deadline {fmt_deadline(c.deadline)} · <b>{_left(c.deadline, now)}</b></li>"
-            )
-        parts.append("</ul>")
-    parts.append('<p style="color:#2f6b4f">✅ Each CFP above was checked on its own page just now and is accepting proposals.</p>')
-    if site_url:
-        parts.append(f'<p><a href="{e(site_url)}">See all open CFPs</a></p>')
-    parts.append("</div>")
-    return "".join(parts)
+            urgent = c.deadline - now <= timedelta(days=7)
+            chip_bg, chip_fg = ("#fff4ec", "#c2410c") if urgent else ("#f8f9fb", "#475569")
+            place = f'{e(c.place)}<br>' if c.place else ""
+            rows.append(f"""<tr><td style="padding:0 0 10px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e9edf3;border-radius:12px;background:#ffffff">
+<tr><td style="padding:18px 20px">
+  <a href="{e(c.website or c.link)}" style="font:600 16px/1.35 {_FONT};color:#0f172a;text-decoration:none">{e(c.name)} {c.year}</a>
+  <div style="font:400 13.5px/1.6 {_FONT};color:#64748b;margin-top:4px">{place}Closes {fmt_deadline(c.deadline)}</div>
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:14px"><tr>
+    <td style="padding:0 12px 0 0"><span style="display:inline-block;font:600 13px/1 {_FONT};color:{chip_fg};background:{chip_bg};border-radius:99px;padding:7px 12px">{_left(c.deadline, now)}</span></td>
+    <td><a href="{e(c.link)}" style="display:inline-block;font:600 14px/1 {_FONT};color:#ffffff;background:#4f46e5;border-radius:8px;padding:10px 16px;text-decoration:none">Submit a talk &rarr;</a></td>
+  </tr></table>
+</td></tr></table></td></tr>""")
+    site_link = (f'<a href="{e(site_url)}" style="color:#4f46e5;font-weight:600;text-decoration:none">'
+                 f'See all open calls &rarr;</a>') if site_url else ""
+    return f"""<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f8f9fb">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f9fb"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="padding:0 0 8px;font:700 15px/1 {_FONT};color:#0f172a">🐍&nbsp; PyCon CFPs</td></tr>
+{''.join(rows)}
+<tr><td style="padding:12px 0 0;font:400 13.5px/1.6 {_FONT};color:#64748b">
+  <span style="color:#047857">&#10003;</span> Every call above was checked on its own page just now and is accepting proposals.
+</td></tr>
+<tr><td style="padding:16px 0 0;font:400 14px/1.6 {_FONT}">{site_link}</td></tr>
+<tr><td style="padding:28px 0 0;border-bottom:1px solid #e9edf3"></td></tr>
+<tr><td style="padding:16px 0 0;font:400 12.5px/1.6 {_FONT};color:#94a3b8">{FOOTER_MARK}</td></tr>
+</table></td></tr></table></body></html>"""
 
 
 def _with_footer(text: str, html_text: str, unsubscribe_url: str) -> tuple[str, str]:
-    if not unsubscribe_url:
-        return text, html_text
-    text += f"\n\n—\nYou signed up for PyCon CFP alerts. Unsubscribe: {unsubscribe_url}"
-    html_text = html_text.replace(
-        "</div>",
-        f'<p style="color:#6b6a64;font-size:13px">You signed up for PyCon CFP alerts. '
-        f'<a href="{html.escape(unsubscribe_url)}">Unsubscribe</a></p></div>', 1)
-    return text, html_text
+    if unsubscribe_url:
+        text += f"\n\n—\nYou signed up for PyCon CFP alerts. Unsubscribe: {unsubscribe_url}"
+        note = (f'You signed up for PyCon CFP alerts. '
+                f'<a href="{html.escape(unsubscribe_url)}" style="color:#64748b">Unsubscribe</a>')
+    else:
+        note = "You're receiving this because you set up PyCon CFP alerts."
+    if FOOTER_MARK in html_text:
+        return text, html_text.replace(FOOTER_MARK, note)
+    return text, html_text + f"<p>{note}</p>"
 
 
 def send_email(subj: str, text: str, html_text: str) -> bool | None:

@@ -84,11 +84,11 @@ function doGet(e) {
       const sh = sheet_();
       const row = findRow_(sh, email);
       if (p.action === 'confirm') {
-        if (!row) return page_('Link expired', 'Please sign up again on the website.');
+        if (!row) return page_('Link expired', 'Please sign up again on the website.', 'warn');
         sh.getRange(row.index, 2).setValue('confirmed');
         if (!row.confirmed) sh.getRange(row.index, 4).setValue(new Date());
-        return page_("You're subscribed 🎉",
-          "You'll get an email when a Python conference opens its call for proposals, plus reminders before deadlines.");
+        return page_("You're subscribed",
+          "You'll get an email when a Python conference opens its call for proposals, plus reminders before deadlines.", 'ok');
       }
       if (row) sh.getRange(row.index, 2).setValue('unsubscribed');
       return page_('Unsubscribed', "You won't get any more emails. You can sign up again any time on the website.");
@@ -142,6 +142,8 @@ function link_(action, email) {
   return webAppUrl_() + '?action=' + action + '&email=' + encodeURIComponent(email) + '&token=' + token_(email);
 }
 
+const FONT_ = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
 function sendConfirmation_(email) {
   const props = PropertiesService.getScriptProperties();
   const name = props.getProperty('SITE_NAME') || 'PyCon CFP Alerts';
@@ -153,14 +155,21 @@ function sendConfirmation_(email) {
     subject: 'Confirm your PyCon CFP alerts',
     body: 'Click to confirm your subscription:\n' + url +
       '\n\nIf you did not sign up, ignore this email and nothing will happen.' + (site ? '\n\n' + site : ''),
+    // Same look as the website and the alert emails: light, one clear button.
     htmlBody:
-      '<div style="font-family:system-ui,sans-serif;max-width:520px">' +
-      '<h2>🐍 One click to go</h2>' +
-      "<p>Confirm and you'll get an email whenever a Python conference opens its call for proposals.</p>" +
-      '<p><a href="' + url + '" style="display:inline-block;background:#2f6b4f;color:#fff;padding:10px 18px;' +
-      'border-radius:8px;text-decoration:none">Confirm subscription</a></p>' +
-      '<p style="color:#6b6a64;font-size:13px">If you did not sign up, ignore this email and nothing will happen.</p>' +
-      '</div>',
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f9fb"><tr>' +
+      '<td align="center" style="padding:40px 16px">' +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;' +
+      'border:1px solid #e9edf3;border-radius:16px"><tr><td style="padding:32px">' +
+      '<div style="font:700 15px/1 ' + FONT_ + ';color:#0f172a">🐍&nbsp; PyCon CFPs</div>' +
+      '<h1 style="font:700 24px/1.25 ' + FONT_ + ';letter-spacing:-.02em;color:#0f172a;margin:28px 0 8px">One click to confirm</h1>' +
+      '<p style="font:400 15px/1.6 ' + FONT_ + ';color:#475569;margin:0 0 24px">Confirm your email and you\'ll hear ' +
+      'whenever a Python conference opens its call for proposals, plus reminders before deadlines.</p>' +
+      '<a href="' + url + '" style="display:inline-block;font:600 15px/1 ' + FONT_ + ';color:#ffffff;background:#4f46e5;' +
+      'border-radius:8px;padding:14px 22px;text-decoration:none">Confirm subscription</a>' +
+      '<p style="font:400 13px/1.6 ' + FONT_ + ';color:#94a3b8;margin:28px 0 0">If you didn\'t sign up, ignore this ' +
+      'email and nothing will happen.</p>' +
+      '</td></tr></table></td></tr></table>',
   });
 }
 
@@ -168,12 +177,38 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function page_(title, message) {
+/** The pages people land on after clicking confirm/unsubscribe: styled like the website. */
+function page_(title, message, tone) {
   const site = PropertiesService.getScriptProperties().getProperty('SITE_URL');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  return HtmlService.createHtmlOutput(
-    '<div style="font-family:system-ui,sans-serif;max-width:520px;margin:60px auto;padding:0 20px">' +
+  const icons = {
+    ok: ['#e8f7f0', '#047857', '<path d="m6.5 10.5 2.5 2.5 5-5.5"/>'],
+    warn: ['#fff4ec', '#c2410c', '<path d="M10 6.5v4.5M10 13.8v.2"/>'],
+    info: ['#eef0ff', '#4f46e5', '<path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13L5 13.5ZM8.2 17a2 2 0 0 0 3.6 0"/>'],
+  };
+  const [bg, fg, path] = icons[tone] || icons.info;
+  const html =
+    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
+    '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">' +
+    '<style>' +
+    'body{margin:0;background:#f8f9fb;color:#0f172a;font:15px/1.6 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}' +
+    '.wrap{min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box}' +
+    '.card{width:100%;max-width:440px;background:#fff;border:1px solid #e9edf3;border-radius:16px;padding:36px 32px;' +
+    'box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -12px rgba(15,23,42,.12);box-sizing:border-box}' +
+    '.logo{font-weight:700;font-size:14px;color:#475569;margin-bottom:28px}' +
+    '.icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin-bottom:18px}' +
+    '.icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}' +
+    'h1{font-size:24px;letter-spacing:-.02em;line-height:1.25;margin:0 0 8px}p{color:#475569;margin:0}' +
+    '.btn{display:inline-block;margin-top:28px;background:#4f46e5;color:#fff;font-weight:600;font-size:14px;' +
+    'padding:12px 18px;border-radius:8px;text-decoration:none;transition:background .15s}.btn:hover{background:#4338ca}' +
+    '</style>' +
+    '<div class="wrap"><div class="card">' +
+    '<div class="logo">🐍&nbsp; PyCon CFPs</div>' +
+    '<div class="icon" style="background:' + bg + ';color:' + fg + '"><svg viewBox="0 0 20 20">' + path + '</svg></div>' +
     '<h1>' + esc(title) + '</h1><p>' + esc(message) + '</p>' +
-    (site ? '<p><a href="' + esc(site) + '">← Back to open CFPs</a></p>' : '') + '</div>'
-  ).setTitle(title);
+    (site ? '<a class="btn" href="' + esc(site) + '" target="_top">Browse open calls &rarr;</a>' : '') +
+    '</div></div>';
+  return HtmlService.createHtmlOutput(html)
+    .setTitle(title)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
