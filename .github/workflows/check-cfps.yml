@@ -25,6 +25,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # always the latest code and state, even when re-running an old run
 
       - uses: actions/setup-python@v5
         with:
@@ -53,8 +55,15 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/state.json
-          git diff --cached --quiet || git commit -m "Update CFP state [skip ci]"
-          git push
+          if git diff --cached --quiet; then echo "state unchanged"; exit 0; fi
+          git commit -m "Update CFP state [skip ci]"
+          # main may have moved while this run was working (e.g. you pushed a change):
+          # replay this commit on top, keeping this run's state file, then push.
+          for attempt in 1 2 3; do
+            if git pull --rebase -X theirs origin main && git push origin HEAD:main; then exit 0; fi
+            echo "push attempt $attempt failed, retrying"; sleep $((attempt * 5))
+          done
+          exit 1
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
