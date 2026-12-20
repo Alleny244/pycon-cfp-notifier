@@ -90,6 +90,8 @@ def build(out_dir: Path, cfps: list[Cfp], checks: dict[str, Check], state: dict,
           signup_url: str = "") -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "index.html").write_text(render_index(cfps, checks, state, now, ntfy_topic, ntfy_server, signup_url))
+    if signup_url:
+        (out_dir / "subscription.html").write_text(page.render_subscription(signup_url))
     (out_dir / "feed.xml").write_text(render_rss(cfps, state, now, site_url))
     (out_dir / "cfps.ics").write_text(render_ics(cfps, now), newline="")
     (out_dir / "cfps.json").write_text(json.dumps(

@@ -3,7 +3,7 @@
  *
  * What it does:
  *   POST  {email}                    → store as "pending", send a confirmation email
- *   GET   ?action=confirm&email&token → mark "confirmed"
+ *   GET   ?action=confirm&email&token → mark "confirmed" (add &format=json for a JSON answer)
  *   GET   ?action=unsubscribe&...     → mark "unsubscribed"
  *   GET   ?action=list&key=LIST_KEY   → confirmed subscribers + their unsubscribe links,
  *                                       read by the GitHub Action before it sends alerts
@@ -82,27 +82,37 @@ function doGet(e) {
     return json_({ ok: true, subscribers: subscribers });
   }
 
+  // Confirm/unsubscribe links in emails open subscription.html on the website, which calls
+  // here with format=json. (Opening this URL directly breaks for people signed in to several
+  // Google accounts: Google rewrites it to /macros/u/N/... and shows an error page.)
+  if (!p.action) return page_('PyCon CFP alerts', 'Sign up on the website to get alerts.');
+  const r = handleLink_(p);
+  return p.format === 'json' ? json_(r) : page_(r.title, r.message, r.tone);
+}
+
+function handleLink_(p) {
   const email = String(p.email || '').trim().toLowerCase();
-  if ((p.action === 'confirm' || p.action === 'unsubscribe') && email && p.token === token_(email)) {
-    const lock = LockService.getScriptLock();
-    lock.waitLock(10000);
-    try {
-      const sh = sheet_();
-      const row = findRow_(sh, email);
-      if (p.action === 'confirm') {
-        if (!row) return page_('Link expired', 'Please sign up again on the website.', 'warn');
-        sh.getRange(row.index, 2).setValue('confirmed');
-        if (!row.confirmed) sh.getRange(row.index, 4).setValue(new Date());
-        return page_("You're subscribed",
-          "You'll get an email when a Python conference opens its call for proposals, plus reminders before deadlines.", 'ok');
-      }
-      if (row) sh.getRange(row.index, 2).setValue('unsubscribed');
-      return page_('Unsubscribed', "You won't get any more emails. You can sign up again any time on the website.");
-    } finally {
-      lock.releaseLock();
-    }
+  if (!((p.action === 'confirm' || p.action === 'unsubscribe') && email && p.token === token_(email))) {
+    return { ok: false, title: 'Link not valid', message: 'Please sign up again on the website.', tone: 'warn' };
   }
-  return page_('PyCon CFP alerts', 'Sign up on the website to get alerts.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = sheet_();
+    const row = findRow_(sh, email);
+    if (p.action === 'confirm') {
+      if (!row) return { ok: false, title: 'Link expired', message: 'Please sign up again on the website.', tone: 'warn' };
+      sh.getRange(row.index, 2).setValue('confirmed');
+      if (!row.confirmed) sh.getRange(row.index, 4).setValue(new Date());
+      return { ok: true, title: "You're subscribed", tone: 'ok',
+        message: "You'll get an email when a Python conference opens its call for proposals, plus reminders before deadlines." };
+    }
+    if (row) sh.getRange(row.index, 2).setValue('unsubscribed');
+    return { ok: true, title: 'Unsubscribed', tone: 'info',
+      message: "You won't get any more emails. You can sign up again any time on the website." };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* ---------- helpers ---------- */
@@ -151,7 +161,10 @@ function webAppUrl_() {
 }
 
 function link_(action, email) {
-  return webAppUrl_() + '?action=' + action + '&email=' + encodeURIComponent(email) + '&token=' + token_(email);
+  // Prefer the website's subscription.html (see doGet); fall back to this web app's own URL.
+  const site = cfg_('SITE_URL');
+  const base = site ? site.replace(/\/?$/, '/') + 'subscription.html' : webAppUrl_();
+  return base + '?action=' + action + '&email=' + encodeURIComponent(email) + '&token=' + token_(email);
 }
 
 const FONT_ = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import json
 from datetime import date, datetime, timedelta, timezone
 
 from .sources import Cfp
@@ -565,6 +566,86 @@ addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), 
 render();
 setInterval(render, 60000);
 __SIGNUP_JS__
+</script>
+</body>
+</html>
+"""
+
+
+def render_subscription(signup_url: str) -> str:
+    """subscription.html: where confirm/unsubscribe links in emails land.
+
+    It calls the Apps Script backend in the background (format=json). Opening the Apps Script
+    URL directly fails for people signed in to several Google accounts (Google rewrites it to
+    /macros/u/N/... and shows "Sorry, unable to open the file").
+    """
+    return SUBSCRIPTION_TEMPLATE.replace("__SIGNUP_URL__", json.dumps(signup_url))
+
+
+SUBSCRIPTION_TEMPLATE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PyCon CFP alerts</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐍</text></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme: light; --bg: #f8f9fb; --text: #0f172a; --text-2: #475569; --line: #e9edf3; --brand: #4f46e5; --brand-hover: #4338ca; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 Inter, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+.wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; box-sizing: border-box; }
+.card { width: 100%; max-width: 440px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 36px 32px; box-sizing: border-box;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px -12px rgba(15,23,42,.12); }
+.logo { font-weight: 700; font-size: 14px; color: var(--text-2); margin-bottom: 28px; }
+.icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 18px; background: #eef0ff; color: var(--brand); }
+.icon.ok { background: #e8f7f0; color: #047857; } .icon.warn { background: #fff4ec; color: #c2410c; }
+.icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon.busy svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .icon.busy svg { animation: none; } }
+h1 { font-size: 24px; letter-spacing: -.02em; line-height: 1.25; margin: 0 0 8px; }
+p { color: var(--text-2); margin: 0; }
+.btn { display: inline-block; margin-top: 28px; background: var(--brand); color: #fff; font-weight: 600; font-size: 14px; padding: 12px 18px; border-radius: 8px; text-decoration: none; }
+.btn:hover { background: var(--brand-hover); }
+</style>
+</head>
+<body>
+<main class="wrap"><div class="card" role="status" aria-live="polite">
+  <div class="logo">🐍&nbsp; PyCon CFPs</div>
+  <div class="icon busy" id="icon"><svg viewBox="0 0 20 20" id="glyph"><path d="M10 3a7 7 0 1 0 7 7"/></svg></div>
+  <h1 id="title">One moment…</h1>
+  <p id="msg">Updating your subscription.</p>
+  <a class="btn" href="./">Browse open calls &rarr;</a>
+</div></main>
+<script>
+const SIGNUP_URL = __SIGNUP_URL__;
+const GLYPHS = {ok: '<path d="m6.5 10.5 2.5 2.5 5-5.5"/>', warn: '<path d="M10 6.5v4.5M10 13.8v.2"/>',
+  info: '<path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13L5 13.5ZM8.2 17a2 2 0 0 0 3.6 0"/>'};
+function show(title, message, tone) {
+  document.getElementById('title').textContent = title;
+  document.getElementById('msg').textContent = message;
+  document.title = title + ' · PyCon CFP alerts';
+  const icon = document.getElementById('icon');
+  icon.className = 'icon ' + (GLYPHS[tone] ? tone : 'info');
+  document.getElementById('glyph').innerHTML = GLYPHS[tone] || GLYPHS.info;
+}
+(async () => {
+  const p = new URLSearchParams(location.search);
+  if (!SIGNUP_URL || !p.get('action') || !p.get('email') || !p.get('token')) {
+    return show('Link not valid', 'Please sign up again on the website.', 'warn');
+  }
+  const q = new URLSearchParams({action: p.get('action'), email: p.get('email'), token: p.get('token'), format: 'json'});
+  try {
+    // credentials: 'omit' keeps the visitor's Google login out of it, so multiple accounts don't matter.
+    const r = await fetch(SIGNUP_URL + '?' + q, {credentials: 'omit'});
+    const d = await r.json();
+    show(d.title, d.message, d.tone);
+  } catch (err) {
+    show('Something went wrong', 'Please try the link again in a minute.', 'warn');
+  }
+})();
 </script>
 </body>
 </html>

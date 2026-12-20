@@ -93,3 +93,15 @@ def test_signup_form_only_shown_when_configured():
     without = site.render_index([cfp()], checks, {"cfps": {}}, NOW, "", "https://ntfy.sh")
     assert 'action="https://script.example/exec"' in with_form and "{{" not in with_form
     assert 'id="signup"' not in without
+
+
+def test_subscription_page_only_built_with_signup_url(tmp_path):
+    from datetime import datetime, timezone
+    from cfp_notifier import site
+    now = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    site.build(tmp_path / "a", [], {}, {}, now)
+    assert not (tmp_path / "a" / "subscription.html").exists()
+    site.build(tmp_path / "b", [], {}, {}, now, signup_url="https://script.example/exec")
+    html = (tmp_path / "b" / "subscription.html").read_text()
+    assert 'const SIGNUP_URL = "https://script.example/exec";' in html
+    assert "credentials: 'omit'" in html
