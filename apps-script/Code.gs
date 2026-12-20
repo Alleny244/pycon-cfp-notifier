@@ -5,6 +5,7 @@
  *   POST  {email}                    → store as "pending", send a confirmation email
  *   GET   ?action=confirm&email&token → mark "confirmed" (add &format=json for a JSON answer)
  *   GET   ?action=unsubscribe&...     → mark "unsubscribed"
+ *   GET   ?action=stats&key=LIST_KEY  → subscriber counts (owner only; see scripts/stats.py)
  *   GET   ?action=list&key=LIST_KEY   → confirmed subscribers + their unsubscribe links,
  *                                       read by the GitHub Action before it sends alerts
  *
@@ -13,7 +14,8 @@
  */
 
 const SHEET_NAME = 'Subscribers';
-const HEADERS = ['email', 'status', 'created', 'confirmed', 'last_confirmation_sent'];
+const HEADERS = ['email', 'status', 'created', 'confirmed', 'last_confirmation_sent', 'unsubscribed'];
+const STATS_SHEET = 'Stats';
 const RESEND_AFTER_HOURS = 24;        // don't re-send a confirmation to the same address sooner
 const MAX_CONFIRMATIONS_PER_DAY = 50; // keeps abuse from burning your Gmail quota
 
@@ -82,6 +84,11 @@ function doGet(e) {
     return json_({ ok: true, subscribers: subscribers });
   }
 
+  if (p.action === 'stats') {
+    if (!p.key || p.key !== cfg_('LIST_KEY')) return json_({ ok: false, error: 'forbidden' });
+    return json_(Object.assign({ ok: true }, stats_(sheet_())));
+  }
+
   // Confirm/unsubscribe links in emails open subscription.html on the website, which calls
   // here with format=json. (Opening this URL directly breaks for people signed in to several
   // Google accounts: Google rewrites it to /macros/u/N/... and shows an error page.)
@@ -107,7 +114,10 @@ function handleLink_(p) {
       return { ok: true, title: "You're subscribed", tone: 'ok',
         message: "You'll get an email when a Python conference opens its call for proposals, plus reminders before deadlines." };
     }
-    if (row) sh.getRange(row.index, 2).setValue('unsubscribed');
+    if (row) {
+      sh.getRange(row.index, 2).setValue('unsubscribed');
+      sh.getRange(row.index, 6).setValue(new Date());
+    }
     return { ok: true, title: 'Unsubscribed', tone: 'info',
       message: "You won't get any more emails. You can sign up again any time on the website." };
   } finally {
@@ -130,7 +140,10 @@ function sheet_() {
     sh = ss.insertSheet(SHEET_NAME);
     sh.appendRow(HEADERS);
     sh.setFrozenRows(1);
+  } else if (sh.getRange(1, HEADERS.length).getValue() === '') {
+    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]); // sheets made before a column was added
   }
+  if (!ss.getSheetByName(STATS_SHEET)) statsSheet_(ss);
   return sh;
 }
 
@@ -138,12 +151,55 @@ function rows_(sh) {
   const values = sh.getDataRange().getValues();
   return values.slice(1).map((v, i) => ({
     index: i + 2, email: String(v[0]).toLowerCase(), status: v[1],
-    confirmed: v[3], lastSent: v[4] ? new Date(v[4]) : null,
+    created: v[2] ? new Date(v[2]) : null, confirmed: v[3] ? new Date(v[3]) : null,
+    lastSent: v[4] ? new Date(v[4]) : null, unsubscribed: v[5] ? new Date(v[5]) : null,
   }));
 }
 
 function findRow_(sh, email) {
   return rows_(sh).find(r => r.email === email) || null;
+}
+
+/** Owner-only numbers. The sheet is private, so only the owner (and the LIST_KEY holder) sees them. */
+function stats_(sh) {
+  const rows = rows_(sh), now = new Date(), day = 24 * 3600e3;
+  const within = (d, days) => d instanceof Date && now - d <= days * day;
+  const count = f => rows.filter(f).length;
+  return {
+    confirmed: count(r => r.status === 'confirmed'),
+    pending: count(r => r.status === 'pending'),
+    unsubscribed: count(r => r.status === 'unsubscribed'),
+    total_signups: rows.length,
+    new_confirmed_7d: count(r => r.status === 'confirmed' && within(r.confirmed, 7)),
+    new_confirmed_30d: count(r => r.status === 'confirmed' && within(r.confirmed, 30)),
+    unsubscribed_30d: count(r => within(r.unsubscribed, 30)),
+    signups_7d: count(r => within(r.created, 7)),
+    email_quota_left_today: MailApp.getRemainingDailyQuota(),
+  };
+}
+
+/** A "Stats" tab of live formulas over the Subscribers tab: open the Sheet to see current numbers. */
+function statsSheet_(ss) {
+  const st = ss.insertSheet(STATS_SHEET, 0);
+  const S = "'" + SHEET_NAME + "'!";
+  const rows = [
+    ['Subscriber stats', 'updates live'],
+    ['Active subscribers (confirmed)', '=COUNTIF(' + S + 'B2:B,"confirmed")'],
+    ['Waiting for confirmation', '=COUNTIF(' + S + 'B2:B,"pending")'],
+    ['Unsubscribed', '=COUNTIF(' + S + 'B2:B,"unsubscribed")'],
+    ['All signups ever', '=COUNTA(' + S + 'A2:A)'],
+    ['Confirmation rate', '=IFERROR(B2/(B2+B3+B4),0)'],
+    ['', ''],
+    ['Signups, last 7 days', '=COUNTIF(' + S + 'C2:C,">="&(NOW()-7))'],
+    ['Signups, last 30 days', '=COUNTIF(' + S + 'C2:C,">="&(NOW()-30))'],
+    ['Confirmed, last 30 days', '=COUNTIF(' + S + 'D2:D,">="&(NOW()-30))'],
+    ['Unsubscribed, last 30 days', '=COUNTIF(' + S + 'F2:F,">="&(NOW()-30))'],
+  ];
+  st.getRange(1, 1, rows.length, 2).setValues(rows);
+  st.getRange('A1:B1').setFontWeight('bold').setFontSize(13);
+  st.getRange('B6').setNumberFormat('0%');
+  st.setColumnWidth(1, 260);
+  st.setColumnWidth(2, 120);
 }
 
 function confirmationsToday_(sh, now) {

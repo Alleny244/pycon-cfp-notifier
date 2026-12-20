@@ -111,6 +111,11 @@ Limits: Apps Script sends ~100 confirmation emails/day and Gmail ~500 alert emai
 so this suits up to a few hundred subscribers. If you change `Code.gs` later, use
 **Deploy → Manage deployments → Edit → New version** to keep the same URL.
 
+### Subscriber stats (only you)
+- **In the Sheet:** open your private "PyCon CFP subscribers" Sheet → **Stats** tab: active
+  subscribers, pending, unsubscribed, signups over the last 7/30 days. Updates live.
+- **In the terminal:** `python scripts/stats.py` (uses the private key in `.signup/`).
+
 ### Other ways people can subscribe (still free)
 - **Push:** they install the ntfy app and subscribe to your topic (shown on the site).
 - **RSS:** `feed.xml`; any free RSS-to-email service turns it into emails.

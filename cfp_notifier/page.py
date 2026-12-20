@@ -446,7 +446,7 @@ footer a:hover { color: var(--brand); }
 
 <section id="calls" class="container" aria-labelledby="calls-title">
   <div class="section-head">
-    <div><h2 class="title" id="calls-title">Open calls</h2><p class="sub">Sorted by closing date, soonest deadline first.</p></div>
+    <div><h2 class="title" id="calls-title">Open calls</h2><p class="sub">Sorted by closing date, soonest deadline first. <span id="tz">Times are in UTC.</span></p></div>
   </div>
   <div class="toolbar">
     <div class="tabs" role="group" aria-label="Filter by deadline">
@@ -513,6 +513,14 @@ function ago(ms) {
 const fmtClose = new Intl.DateTimeFormat([], {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short'});
 const fmtUtc = new Intl.DateTimeFormat([], {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short'});
 const fmtMonth = new Intl.DateTimeFormat([], {month: 'short'});
+{
+  // Name the visitor's zone in full once, e.g. "India Standard Time (Asia/Kolkata)".
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const long = new Intl.DateTimeFormat([], {timeZoneName: 'long'}).formatToParts(new Date())
+    .find(x => x.type === 'timeZoneName');
+  document.getElementById('tz').textContent = 'Times are in your time zone: '
+    + (long && zone ? long.value + ' (' + zone + ')' : zone || 'local time') + '.';
+}
 for (const card of cards) {
   const d = new Date(card.dataset.deadline);
   const t = card.querySelector('.date time');
