@@ -7,7 +7,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import notify, site, sources, tracker, verify
+from . import notify, site, sources, subscribers, tracker, verify
 
 
 def load_dotenv(path: Path = Path(".env")) -> None:
@@ -75,7 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     tracker.save_state(args.state, new_state)
     site.build(args.site, open_now, checks, new_state, now, url,
                os.getenv("NTFY_TOPIC", ""), os.getenv("NTFY_SERVER", "https://ntfy.sh"),
-               os.getenv("SIGNUP_URL", ""), os.getenv("GOATCOUNTER_CODE", ""))
+               os.getenv("SIGNUP_URL", ""), os.getenv("GOATCOUNTER_CODE", ""),
+               subscribers.public_count())
     print(f"site written to {args.site}/")
     if partial_failure:
         # Exit non-zero so GitHub marks the run failed and emails the repo owner.

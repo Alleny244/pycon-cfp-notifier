@@ -28,6 +28,18 @@ def fetch_subscribers(signup_url: str, key: str, timeout: int = 30) -> list[Reci
     return [Recipient(s["email"], s.get("unsubscribe_url", "")) for s in data.get("subscribers", [])]
 
 
+def public_count() -> int | None:
+    """Confirmed signups, for the number shown on the website. None if unknown (never fails the build)."""
+    signup_url, key = os.getenv("SIGNUP_URL"), os.getenv("SUBSCRIBERS_KEY")
+    if not (signup_url and key):
+        return None
+    try:
+        return len(fetch_subscribers(signup_url, key))
+    except Exception as exc:  # noqa: BLE001 - the site should still build
+        print(f"warning: couldn't count subscribers: {exc}")
+        return None
+
+
 def all_recipients() -> list[Recipient]:
     """Owner addresses plus confirmed signups, without duplicates. Raises if the signup list can't be read."""
     people = owner_recipients()

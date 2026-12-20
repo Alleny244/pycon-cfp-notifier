@@ -21,8 +21,9 @@ def _first_seen(c: Cfp, state: dict, now: datetime) -> datetime:
 
 
 def render_index(cfps: list[Cfp], checks: dict[str, Check], state: dict, now: datetime,
-                 ntfy_topic: str = "", ntfy_server: str = "https://ntfy.sh", signup_url: str = "") -> str:
-    return page.render(cfps, checks, state, now, ntfy_topic, ntfy_server, signup_url)
+                 ntfy_topic: str = "", ntfy_server: str = "https://ntfy.sh", signup_url: str = "",
+                 subscriber_count: int | None = None) -> str:
+    return page.render(cfps, checks, state, now, ntfy_topic, ntfy_server, signup_url, subscriber_count)
 
 
 def with_analytics(page_html: str, goatcounter: str) -> str:
@@ -101,9 +102,9 @@ def render_ics(cfps: list[Cfp], now: datetime) -> str:
 
 def build(out_dir: Path, cfps: list[Cfp], checks: dict[str, Check], state: dict, now: datetime,
           site_url: str = "", ntfy_topic: str = "", ntfy_server: str = "https://ntfy.sh",
-          signup_url: str = "", goatcounter: str = "") -> None:
+          signup_url: str = "", goatcounter: str = "", subscriber_count: int | None = None) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    index = render_index(cfps, checks, state, now, ntfy_topic, ntfy_server, signup_url)
+    index = render_index(cfps, checks, state, now, ntfy_topic, ntfy_server, signup_url, subscriber_count)
     (out_dir / "index.html").write_text(with_analytics(index, goatcounter))
     if signup_url:
         (out_dir / "subscription.html").write_text(page.render_subscription(signup_url))

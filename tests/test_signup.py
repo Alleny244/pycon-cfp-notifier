@@ -114,3 +114,12 @@ def test_goatcounter_added_only_when_configured():
     out = with_analytics(page, "PyconCFPs")
     assert 'data-goatcounter="https://pyconcfps.goatcounter.com/count"' in out
     assert out.index("goatcounter") < out.index("</head>")
+
+
+def test_subscriber_count_shown_only_when_known(tmp_path):
+    from datetime import datetime, timezone
+    from cfp_notifier import site
+    now = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    assert "email subscriber" not in site.render_index([], {}, {}, now)
+    assert '<span class="stat-v">1</span><span class="stat-l">email subscriber</span>' in site.render_index([], {}, {}, now, subscriber_count=1)
+    assert '1,234</span><span class="stat-l">email subscribers' in site.render_index([], {}, {}, now, subscriber_count=1234)

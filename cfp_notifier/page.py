@@ -89,7 +89,8 @@ def _card(c: Cfp, now: datetime, is_new: bool) -> str:
 
 
 def render(cfps: list[Cfp], checks: dict[str, Check], state: dict, now: datetime,
-           ntfy_topic: str = "", ntfy_server: str = "https://ntfy.sh", signup_url: str = "") -> str:
+           ntfy_topic: str = "", ntfy_server: str = "https://ntfy.sh", signup_url: str = "",
+           subscriber_count: int | None = None) -> str:
     cfps = sorted(cfps, key=lambda c: c.deadline)  # soonest closing first
     confirmed = [c for c in cfps if checks[c.key].status == OPEN]
     pending = [c for c in cfps if checks[c.key].status != OPEN]
@@ -177,6 +178,9 @@ def render(cfps: list[Cfp], checks: dict[str, Check], state: dict, now: datetime
             .replace("__COUNT__", str(count))
             .replace("__COUNT_LABEL__", f"open call{'s' * (count != 1)}")
             .replace("__WEEK__", str(week))
+            .replace("__SUBSCRIBERS_STAT__", "" if subscriber_count is None else
+                     f'<div class="stat"><span class="stat-v">{subscriber_count:,}</span>'
+                     f'<span class="stat-l">email subscriber{"s" * (subscriber_count != 1)}</span></div>')
             .replace("__NEXT__", next_left)
             .replace("__CARDS__", cards)
             .replace("__EMPTY_HIDDEN__", "" if not confirmed else "hidden")
@@ -302,7 +306,7 @@ h1 span { color: var(--brand); }
 .hint { color: var(--text-3); font-size: 13px; margin: 12px 0 0; min-height: 1.5em; }
 .hint.ok { color: var(--new); font-weight: 500; } .hint.err { color: var(--urgent); font-weight: 500; }
 
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 48px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 48px; }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; box-shadow: var(--shadow-sm); }
 .stat-v { display: block; font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stat-l { color: var(--text-3); font-size: 13px; }
@@ -396,7 +400,7 @@ footer a:hover { color: var(--brand); }
   .nav-links { display: none; }
   .nav .btn { margin-left: auto; }
   .hero { padding: 48px 0 32px; }
-  .stats { gap: 8px; margin-top: 36px; }
+  .stats { gap: 8px; margin-top: 36px; grid-template-columns: repeat(2, 1fr); }
   .stat { padding: 12px 14px; }
   .stat-v { font-size: 1.3rem; }
   .steps { grid-template-columns: 1fr; }
@@ -440,6 +444,7 @@ footer a:hover { color: var(--brand); }
       <div class="stat"><span class="stat-v">__COUNT__</span><span class="stat-l">__COUNT_LABEL__</span></div>
       <div class="stat warn"><span class="stat-v">__WEEK__</span><span class="stat-l">closing this week</span></div>
       <div class="stat"><span class="stat-v" id="next">__NEXT__</span><span class="stat-l">until the next deadline</span></div>
+      __SUBSCRIBERS_STAT__
     </div>
   </div>
 </div>
