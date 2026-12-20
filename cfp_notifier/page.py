@@ -511,6 +511,17 @@ function ago(ms) {
 // Show dates in the visitor's own time zone, labelled with that zone (e.g. "IST", "GMT+5:30")
 // so nobody mistakes it for the conference's zone. Hover shows the UTC time too.
 const fmtClose = new Intl.DateTimeFormat([], {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short'});
+// Zone label for each card: a real abbreviation (IST, PST, CET) if the browser has one,
+// otherwise the city from the zone id ("Kolkata time") instead of a bare "GMT+5:30".
+function closeLabel(d) {
+  const parts = fmtClose.formatToParts(d);
+  const tz = parts.find(x => x.type === 'timeZoneName');
+  let when = parts.filter(x => x.type !== 'timeZoneName').map(x => x.value).join('').trim();
+  if (tz && /^[A-Z]{2,5}$/.test(tz.value)) return when + ' ' + tz.value;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  const city = zone.includes('/') ? zone.split('/').pop().replace(/_/g, ' ').replace('Calcutta', 'Kolkata') : '';
+  return city ? when + ' ' + city + ' time' : when + (tz ? ' ' + tz.value : '');
+}
 const fmtUtc = new Intl.DateTimeFormat([], {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short'});
 const fmtMonth = new Intl.DateTimeFormat([], {month: 'short'});
 {
@@ -524,7 +535,7 @@ const fmtMonth = new Intl.DateTimeFormat([], {month: 'short'});
 for (const card of cards) {
   const d = new Date(card.dataset.deadline);
   const t = card.querySelector('.date time');
-  t.textContent = fmtClose.format(d);
+  t.textContent = closeLabel(d);
   t.title = fmtUtc.format(d);
   card.querySelector('.tile-m').textContent = fmtMonth.format(d);
   card.querySelector('.tile-d').textContent = d.getDate();
