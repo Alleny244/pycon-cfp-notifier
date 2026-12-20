@@ -507,12 +507,16 @@ function ago(ms) {
   return h < 48 ? h + (h === 1 ? ' hour ago' : ' hours ago') : Math.round(h / 24) + ' days ago';
 }
 
-// Show dates in the visitor's own time zone.
-const fmtClose = new Intl.DateTimeFormat([], {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+// Show dates in the visitor's own time zone, labelled with that zone (e.g. "IST", "GMT+5:30")
+// so nobody mistakes it for the conference's zone. Hover shows the UTC time too.
+const fmtClose = new Intl.DateTimeFormat([], {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short'});
+const fmtUtc = new Intl.DateTimeFormat([], {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short'});
 const fmtMonth = new Intl.DateTimeFormat([], {month: 'short'});
 for (const card of cards) {
   const d = new Date(card.dataset.deadline);
-  card.querySelector('.date time').textContent = fmtClose.format(d);
+  const t = card.querySelector('.date time');
+  t.textContent = fmtClose.format(d);
+  t.title = fmtUtc.format(d);
   card.querySelector('.tile-m').textContent = fmtMonth.format(d);
   card.querySelector('.tile-d').textContent = d.getDate();
 }
