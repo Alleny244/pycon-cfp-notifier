@@ -116,6 +116,12 @@ so this suits up to a few hundred subscribers. If you change `Code.gs` later, us
   subscribers, pending, unsubscribed, signups over the last 7/30 days. Updates live.
 - **In the terminal:** `python scripts/stats.py` (uses the private key in `.signup/`).
 
+### Website visitor stats (only you)
+GitHub Pages doesn't count visitors, so the site can use [GoatCounter](https://www.goatcounter.com)
+(free for non-commercial use, no cookies, private dashboard):
+1. Sign up at goatcounter.com and pick a code, e.g. `pyconcfps` → dashboard at `https://pyconcfps.goatcounter.com`.
+2. In GitHub add the variable `GOATCOUNTER_CODE` = that code, then run the workflow.
+
 ### Other ways people can subscribe (still free)
 - **Push:** they install the ntfy app and subscribe to your topic (shown on the site).
 - **RSS:** `feed.xml`; any free RSS-to-email service turns it into emails.

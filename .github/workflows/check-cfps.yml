@@ -45,6 +45,7 @@ jobs:
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
           NTFY_TOPIC: ${{ vars.NTFY_TOPIC }}
           SIGNUP_URL: ${{ vars.SIGNUP_URL }}
+          GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}
           SUBSCRIBERS_KEY: ${{ secrets.SUBSCRIBERS_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

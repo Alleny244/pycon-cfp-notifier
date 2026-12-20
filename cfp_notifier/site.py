@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from pathlib import Path
@@ -22,6 +23,19 @@ def _first_seen(c: Cfp, state: dict, now: datetime) -> datetime:
 def render_index(cfps: list[Cfp], checks: dict[str, Check], state: dict, now: datetime,
                  ntfy_topic: str = "", ntfy_server: str = "https://ntfy.sh", signup_url: str = "") -> str:
     return page.render(cfps, checks, state, now, ntfy_topic, ntfy_server, signup_url)
+
+
+def with_analytics(page_html: str, goatcounter: str) -> str:
+    """Add the free, cookie-less GoatCounter visitor counter (dashboard private to the owner).
+
+    Only on the main page: subscription.html carries emails in its URL, so it is never counted.
+    """
+    code = re.sub(r"[^a-z0-9-]", "", goatcounter.lower())
+    if not code:
+        return page_html
+    tag = (f'<script data-goatcounter="https://{code}.goatcounter.com/count" '
+           'async src="https://gc.zgo.at/count.js"></script>\n')
+    return page_html.replace("</head>", tag + "</head>", 1)
 
 
 def render_rss(cfps: list[Cfp], state: dict, now: datetime, site_url: str) -> str:
@@ -87,9 +101,10 @@ def render_ics(cfps: list[Cfp], now: datetime) -> str:
 
 def build(out_dir: Path, cfps: list[Cfp], checks: dict[str, Check], state: dict, now: datetime,
           site_url: str = "", ntfy_topic: str = "", ntfy_server: str = "https://ntfy.sh",
-          signup_url: str = "") -> None:
+          signup_url: str = "", goatcounter: str = "") -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "index.html").write_text(render_index(cfps, checks, state, now, ntfy_topic, ntfy_server, signup_url))
+    index = render_index(cfps, checks, state, now, ntfy_topic, ntfy_server, signup_url)
+    (out_dir / "index.html").write_text(with_analytics(index, goatcounter))
     if signup_url:
         (out_dir / "subscription.html").write_text(page.render_subscription(signup_url))
     (out_dir / "feed.xml").write_text(render_rss(cfps, state, now, site_url))

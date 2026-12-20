@@ -105,3 +105,12 @@ def test_subscription_page_only_built_with_signup_url(tmp_path):
     html = (tmp_path / "b" / "subscription.html").read_text()
     assert 'const SIGNUP_URL = "https://script.example/exec";' in html
     assert "credentials: 'omit'" in html
+
+
+def test_goatcounter_added_only_when_configured():
+    from cfp_notifier.site import with_analytics
+    page = "<html><head></head><body></body></html>"
+    assert with_analytics(page, "") == page
+    out = with_analytics(page, "PyconCFPs")
+    assert 'data-goatcounter="https://pyconcfps.goatcounter.com/count"' in out
+    assert out.index("goatcounter") < out.index("</head>")

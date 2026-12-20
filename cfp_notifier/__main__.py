@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     tracker.save_state(args.state, new_state)
     site.build(args.site, open_now, checks, new_state, now, url,
                os.getenv("NTFY_TOPIC", ""), os.getenv("NTFY_SERVER", "https://ntfy.sh"),
-               os.getenv("SIGNUP_URL", ""))
+               os.getenv("SIGNUP_URL", ""), os.getenv("GOATCOUNTER_CODE", ""))
     print(f"site written to {args.site}/")
     if partial_failure:
         # Exit non-zero so GitHub marks the run failed and emails the repo owner.
