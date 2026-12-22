@@ -137,8 +137,8 @@ def send_email(subj: str, text: str, html_text: str) -> bool | None:
     if not recipients:
         return None
     sender = os.getenv("EMAIL_FROM") or user
-    host = os.getenv("SMTP_HOST", "smtp.gmail.com")
-    port = int(os.getenv("SMTP_PORT", "465"))
+    host = os.getenv("SMTP_HOST") or "smtp.gmail.com"
+    port = int(os.getenv("SMTP_PORT") or "465")
     failed = []
     with smtplib.SMTP_SSL(host, port, context=ssl.create_default_context(), timeout=30) as s:
         s.login(user, password)
@@ -172,7 +172,7 @@ def send_ntfy(subj: str, text: str, site_url: str) -> bool | None:
     topic = os.getenv("NTFY_TOPIC")
     if not topic:
         return None
-    server = os.getenv("NTFY_SERVER", "https://ntfy.sh").rstrip("/")
+    server = (os.getenv("NTFY_SERVER") or "https://ntfy.sh").rstrip("/")
     payload = {"topic": topic, "title": subj, "message": text[:3900], "tags": ["snake"]}
     if site_url:
         payload["click"] = site_url
